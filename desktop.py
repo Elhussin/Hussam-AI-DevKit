@@ -10,6 +10,7 @@ import hub
 import identity
 import install
 import relocation
+import features, panels, os
 
 REG = hub.HOME/"projects.json"
 
@@ -73,35 +74,56 @@ def capture(*args):
 def main():
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
+    if getattr(sys,"frozen",False):
+        sys.stdout=sys.stdout or open(os.devnull,"w",encoding="utf8")
+        sys.stderr=sys.stderr or open(os.devnull,"w",encoding="utf8")
     win=tk.Tk()
+    prefs=hub.STATE/"appearance.json"
+    dark=prefs.exists() and install.read(prefs).get("dark",False)
+    bg,card,fg,accent=("#101d2e","#1b3047","#eff6fe","#087b74") if dark else ("#edf3f8","#ffffff","#183953","#086d69")
+    def toggle():
+        hub.save(prefs,dict(dark=not dark))
+        win.restart=True
+        win.destroy()
+
     win.title("حسام  |  Hussam AI DevKit "+install.VERSION)
-    win.geometry("1100x720")
-    win.minsize(860,610)
-    win.configure(bg="#edf3f5")
+    win.geometry("1160x760")
+    win.minsize(970,660)
+    win.configure(bg=bg)
     font=("Segoe UI",11)
     style=ttk.Style(win)
     style.theme_use("clam")
-    style.configure("Treeview",rowheight=35,font=("Segoe UI",10),background="white",fieldbackground="white")
+    style.configure("Treeview",rowheight=35,font=("Segoe UI",10),background=card,fieldbackground=card,foreground=fg)
     style.configure("Treeview.Heading",font=font,foreground="#173d50",padding=6)
     style.map("Treeview",background=[("selected","#096e68")],foreground=[("selected","white")])
     top=tk.Frame(win,bg="#123247",padx=22,pady=15)
     top.pack(fill="x")
     tk.Label(top,text="إدارة مشاريع حسام",font=("Segoe UI",18,"bold"),bg="#123247",fg="white").pack(side="right")
     tk.Label(top,text="DEVKIT  /  "+install.VERSION,bg="#123247",fg="#9be3ce",font=font).pack(side="left")
-    body=tk.Frame(win,bg="#edf3f5")
+    body=tk.Frame(win,bg=bg)
     body.pack(fill="both",expand=True,padx=16,pady=10)
     def bar():
-        frame=tk.Frame(body,bg="#edf3f5")
+        frame=tk.Frame(body,bg=bg)
         frame.pack(fill="x",pady=4)
         return frame
     def button(frame,label,fn,color="#135f63"):
         tk.Button(frame,text=label,command=fn,bg=color,fg="white",relief="flat",
-                  font=font,padx=11,pady=5,cursor="hand2").pack(side="right",padx=3)
+                  font=font,padx=9,pady=5,cursor="hand2").pack(side="right",padx=3)
+    button(top,"الوضع النهاري" if dark else "الوضع الليلي",toggle,"#355672")
+    metrics=bar()
+    totals=[]
+    for title in ("المشاريع","تم التثبيت","مهام مفتوحة","توكن مسجّل"):
+        tile=tk.Frame(metrics,bg=card,padx=12,pady=8)
+        tile.pack(side="right",fill="x",expand=True,padx=4)
+        tk.Label(tile,text=title,bg=card,fg=fg,font=font).pack(side="right")
+        value=tk.StringVar()
+        totals.append(value)
+        tk.Label(tile,textvariable=value,bg=card,fg="#1aa69a" if dark else accent,font=("Segoe UI",15,"bold")).pack(side="left")
     first=bar()
     counter=tk.StringVar()
-    tk.Label(body,textvariable=counter,bg="#edf3f5",fg="#274760",anchor="e",font=font).pack(fill="x",pady=5)
+    tk.Label(body,textvariable=counter,bg=bg,fg=fg,anchor="e",font=font).pack(fill="x",pady=5)
     grid=bar()
-    table=ttk.Treeview(grid,columns=("path","ver","state","name"),show="headings",height=7,selectmode="browse")
+    table=ttk.Treeview(grid,columns=("path","ver","state","name"),show="headings",height=6,selectmode="browse")
     for key,title,width in [("path","المسار",380),("ver","الإصدار",90),("state","الحالة",170),("name","المشروع",170)]:
         table.heading(key,text=title)
         table.column(key,width=width,anchor="e" if key!="path" else "w")
@@ -110,10 +132,11 @@ def main():
     scrollbar.pack(side="left",fill="y")
     table.pack(fill="x",expand=True)
     meta=tk.StringVar()
-    tk.Label(body,textvariable=meta,bg="#edf3f5",fg="#274760",anchor="w",font=("Consolas",10)).pack(fill="x")
+    tk.Label(body,textvariable=meta,bg=bg,fg=fg,anchor="w",font=("Consolas",10)).pack(fill="x")
     actions=bar()
+    extra=bar()
     from tkinter.scrolledtext import ScrolledText
-    log=ScrolledText(body,height=8,wrap="word",font=("Segoe UI",11),bg="white",fg="#163c4d",padx=10,pady=8)
+    log=ScrolledText(body,height=5,wrap="word",font=("Segoe UI",11),bg=card,fg=fg,padx=10,pady=8)
     log.pack(fill="both",expand=True,pady=8)
     records={}
     def show(text):
@@ -134,12 +157,22 @@ def main():
         table.delete(*table.get_children())
         records.clear()
         meta.set("")
+        installed=opened=tokens=count=0
         for path,uid,status,version in rows(REG):
+            if version!="—":
+                installed+=1
+            data=hub.status(path)
+            opened+=sum(t["status"]!="done" for t in data["tasks"].values())
+            for row in data["sessions"].values():
+                count+=1
+                tokens+=row["input_tokens"]+row["output_tokens"]
             item=table.insert("","end",values=(str(path),version,status,path.name))
             records[item]=(path,uid)
             if path==focus:
                 table.selection_set(item)
                 table.see(item)
+        for v,n in zip(totals,[len(records),installed,opened,tokens if count else None]):
+            v.set(f"{n:,}" if n is not None else "—")
         counter.set(f"عدد المشاريع   {len(records)}     •     اختر صفًا ثم اختر الإجراء المطلوب")
     def report():
         import dashboard
@@ -207,6 +240,36 @@ def main():
                         (actions,[("doctor","فحص"),("init","تثبيت"),("update","تحديث"),("move","نقل المسار"),("memory","الذاكرة"),("rollback","تراجع")])]:
         for action,label in items:
             button(frame,label,lambda a=action,l=label:run(a,l),"#914831" if action=="rollback" else "#135f63")
+    def tools(label):
+        path=selected()
+        identity.verify(install.read(REG),path)
+        hub.project(path)
+        if label in ("VS Code","Codex CLI"):
+            features.editor(path,"code" if label=="VS Code" else "codex")
+        else:
+            panels.open_panel(win,path,label,(bg,card,fg,accent),refresh)
+    def search():
+        value=filedialog.askdirectory(title="اختر مجلد البحث عن المشاريع المنقولة")
+        if not value:
+            return
+        matches=features.find_moves(REG,Path(value).resolve())
+        show("لا توجد مطابقات مؤكدة" if not matches else str(matches))
+        for old,candidates in matches.items():
+            if len(candidates)==1 and messagebox.askyesno("تطابق المعرّف، هل تريد ربط المسار؟",str(old)+"\n→ "+str(candidates[0]),default="no"):
+                capture(REG,"move",old,candidates[0],False)
+                show(capture(REG,"move",old,candidates[0],True))
+                refresh(candidates[0])
+            elif len(candidates)>1:
+                messagebox.showwarning("تكرار المعرّف","لن يتم ربط النسخ المتعددة تلقائيًا")
+    def upgrade():
+        if messagebox.askyesno("GitHub","فحص وتحديث DevKit من الفرع الرئيسي على GitHub؟",default="no"):
+            show("جارٍ الاتصال بالمستودع…")
+            win.update_idletasks()
+            show(features.upgrade())
+    for label in ("المهام","المهارات","MCP","التوكن","VS Code","Codex CLI"):
+        button(extra,label,lambda label=label:tools(label),"#315776")
+    button(first,"البحث عن المنقول",search,"#355672")
+    button(extra,"تحديث DevKit",upgrade,accent)
     button(actions,"تحديث الكل",batch,"#355672")
     button(first,"تحديث القائمة",refresh,"#355672")
     button(first,"التقرير والدليل",report,"#355672")
@@ -214,8 +277,22 @@ def main():
     show("ابدأ بإضافة مشروع أو اكتشاف المشاريع. للمشاريع السابقة اختر ترقية المعرّفات.\n"
          "عند نقل مشروع اختر الصف القديم ثم نقل المسار قبل اكتشاف المجلد الجديد.\n"
          "الأوامر المعروضة في التقرير اختيارية للمستخدم المتقدم.")
+    if "--smoke-test" in sys.argv:
+        win.update()
+        assert (Path(install.__file__).parent/"agent.py").is_file()
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)
+            for kind in ("المهام","التوكن","MCP"):
+                w=panels.open_panel(win,path,kind,(bg,card,fg,accent),refresh)
+                win.update()
+                w.destroy()
+        win.destroy()
+        return False
     win.mainloop()
+    return getattr(win,"restart",False)
 
 
 if __name__=="__main__":
-    main()
+    while main():
+        pass

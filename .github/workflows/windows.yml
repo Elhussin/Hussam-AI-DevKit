@@ -1,6 +1,8 @@
 name: Windows portable
 on:
   workflow_dispatch:
+  push:
+    branches: [main, codex/devkit-2.3]
 permissions:
   contents: read
 jobs:

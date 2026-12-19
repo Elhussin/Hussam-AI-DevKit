@@ -9,8 +9,8 @@ import subprocess
 import sys
 import tomllib
 
-VERSION = "2.2.0"
-HOME = Path(__file__).resolve().parent
+VERSION = "2.3.0"
+HOME = Path(sys.executable if getattr(sys,"frozen",False) else __file__).resolve().parent
 BASE = ".hussam"
 LOCK = BASE + "/managed.json"
 SKILLS = {
@@ -105,7 +105,7 @@ def digest(data):
     return hashlib.sha256(data.replace(b"\r\n",b"\n")).hexdigest()
 
 
-def sync(root, action, apply):
+def sync(root, action, apply, selection=None):
     root = Path(root).resolve()
     if Path(git(root,"rev-parse","--show-toplevel").strip()).resolve() != root or root == HOME:
         raise ValueError("Choose a target Git repository root, separate from this kit")
@@ -115,6 +115,8 @@ def sync(root, action, apply):
         custom = read(override)
         cfg["profiles"] = sorted((set(cfg["profiles"]) | set(custom.get("add",[]))) - set(custom.get("exclude",[])))
         cfg["checks"] += custom.get("checks",[])
+    if selection is not None:
+        cfg["profiles"] = sorted(selection)
     if set(cfg["profiles"]) - SKILLS.keys():
         raise ValueError("Unknown profile in local.json")
     print(root, dump(cfg).strip())
@@ -128,7 +130,7 @@ def sync(root, action, apply):
     if (action == "update") != lock.exists():
         raise ValueError("Use init once, then update")
     old = read(lock)["files"] if lock.exists() else {}
-    files = {BASE+"/project.json":dump(cfg), BASE+"/agent.py":(HOME/"agent.py").read_text(encoding="utf8")}
+    files = {BASE+"/project.json":dump(cfg), BASE+"/agent.py":(Path(__file__).resolve().parent/"agent.py").read_text(encoding="utf8")}
     for name in cfg["profiles"]:
         desc, body = SKILLS[name]
         files[f".agents/skills/hussam-{name}/SKILL.md"] = f"---\nname: hussam-{name}\ndescription: {desc}\n---\n\n{body}\n"
@@ -145,10 +147,25 @@ def sync(root, action, apply):
                 continue
             changes[rel] = body
         hashes[rel] = target
+    if selection is not None:
+        for name in SKILLS.keys() - set(selection):
+            rel = f".agents/skills/hussam-{name}/SKILL.md"
+            if rel not in old:
+                continue
+            path = safe(root,rel)
+            if path.exists():
+                if digest(path.read_bytes()) != old[rel]:
+                    conflicts.append(rel)
+                    continue
+                changes[rel] = None
+            hashes.pop(rel,None)
+        prefs = read(override) if override.exists() else {}
+        prefs.update(add=sorted(selection),exclude=sorted(SKILLS.keys()-set(selection)))
+        changes[BASE+"/local.json"] = dump(prefs)
     if conflicts:
         print("CONFLICT - no writes",conflicts)
         return 2
-    if not override.exists():
+    if not override.exists() and selection is None:
         changes[BASE+"/local.json"] = dump(dict(add=[],exclude=[],checks=[]))
     meta = dump(dict(version=VERSION, files=hashes))
     if not lock.exists() or lock.read_text(encoding="utf8") != meta:
