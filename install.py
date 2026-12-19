@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tomllib
 
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 HOME = Path(__file__).resolve().parent
 BASE = ".hussam"
 LOCK = BASE + "/managed.json"

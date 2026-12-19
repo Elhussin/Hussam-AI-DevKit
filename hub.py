@@ -208,9 +208,10 @@ def latest():
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("cmd",choices=["scan","rollback","dashboard","task","memory","usage","latest"])
+    p.add_argument("cmd",choices=["paths","relocate","scan","rollback","dashboard","task","memory","usage","latest"])
     p.add_argument("path",type=Path,nargs="?",default=Path.cwd())
     p.add_argument("--registry",type=Path,default=HOME/"projects.json")
+    p.add_argument("--to", type=Path)
     p.add_argument("--depth",type=int,default=2)
     p.add_argument("--apply",action="store_true")
     p.add_argument("--id")
@@ -219,7 +220,13 @@ def main():
     p.add_argument("--status",choices=["todo","doing","blocked","done"])
     p.add_argument("--file",type=Path)
     a = p.parse_args()
-    if a.cmd=="scan":
+    if a.cmd=="paths":
+        from relocation import audit
+        audit(a.registry.resolve())
+    elif a.cmd=="relocate":
+        from relocation import migrate
+        migrate(a.registry.resolve(),a.path,a.to,a.apply)
+    elif a.cmd=="scan":
         scan(a)
     elif a.cmd=="rollback":
         rollback(project(a.path),a.apply)
@@ -228,8 +235,6 @@ def main():
     elif a.cmd=="dashboard":
         from dashboard import render
         roots = registry(a.registry.resolve())
-        if not roots:
-            raise ValueError("Scan first")
         path = HOME/"dashboard.html"
         atomic(path,render(roots).encode())
         print(path)
