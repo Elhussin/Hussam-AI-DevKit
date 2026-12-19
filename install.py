@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tomllib
 
-VERSION = "2.1.1"
+VERSION = "2.2.0"
 HOME = Path(__file__).resolve().parent
 BASE = ".hussam"
 LOCK = BASE + "/managed.json"
@@ -178,6 +178,9 @@ def main():
     rc = 0
     for root in roots:
         try:
+            if a.action == "update-all":
+                import identity
+                identity.verify(read(registry), Path(root).resolve())
             rc = max(rc,sync(root,"update" if a.action=="update-all" else a.action,a.apply))
         except (OSError,ValueError,KeyError,TypeError,subprocess.CalledProcessError) as exc:
             print(root,exc,file=sys.stderr)

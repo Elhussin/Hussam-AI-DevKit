@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import hub
+import identity
 
 
 def audit(file):
@@ -28,6 +29,8 @@ def migrate(file, source, target, apply=False):
         raise ValueError("Select a different registered source")
     if (old/".git").exists():
         raise ValueError("Source still exists. Move it first or register the copy separately.")
+    doc = hub.kit.read(file)
+    identity.rebind(doc, old, new)
     src, dst = hub.folder(old), hub.folder(new)
     if src.is_symlink() or dst.is_symlink() or dst.exists():
         raise ValueError("Destination already has history. No automatic merge.")
@@ -43,7 +46,7 @@ def migrate(file, source, target, apply=False):
     print("Check the target identity before applying. No repository files will change.")
     if not apply:
         return
-    doc = hub.kit.read(file)
+    identity.assign(doc,new)
     doc["projects"] = list(dict.fromkeys(str(new if p==old else p) for p in roots))
     archive = hub.STATE/"registry-history"/datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f.json")
     hub.atomic(archive,file.read_bytes())
@@ -64,4 +67,6 @@ def migrate(file, source, target, apply=False):
         if src.exists():
             os.rename(dst,archive.with_suffix(".pending"))
         raise
+    if src.exists():
+        os.rename(src, archive.with_suffix(".history"))
     print("Registry backup:",archive)

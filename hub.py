@@ -71,12 +71,11 @@ def scan(args):
             dirs[:] = sorted(d for d in dirs if not d.startswith(".") and
                               d not in {"node_modules","vendor","dist","build"} and
                               (p/d).resolve().is_relative_to(base))
-    if args.apply and before != len(roots):
+    if args.apply:
         if file.name != "projects.json":
             raise ValueError("Use projects.json")
-        doc = kit.read(file) if file.exists() else {}
-        doc["projects"] = list(map(str,roots))
-        save(file,doc)
+        import identity
+        identity.register(file,[r for r in roots if (r/".git").is_dir()],True)
     print("Registered" if args.apply else "Preview",len(roots)-before,"new;",len(roots),"total")
 
 
