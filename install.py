@@ -51,6 +51,7 @@ def safe(root, rel):
 
 
 def detect(root):
+    root = Path(root).resolve()
     tags = {"review"}
     checks = set()
     evidence = []

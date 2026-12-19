@@ -89,6 +89,7 @@ def checksum(data):
 
 
 def apply_files(root, changes):
+    root = Path(root).resolve()
     if not changes:
         return
     entries = {}
