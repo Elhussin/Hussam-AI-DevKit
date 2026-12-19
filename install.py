@@ -7,10 +7,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tempfile
 import tomllib
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 HOME = Path(__file__).resolve().parent
 BASE = ".hussam"
 LOCK = BASE + "/managed.json"
@@ -157,12 +156,8 @@ def sync(root, action, apply):
     print("Retained inactive skills (review manually):", sorted(old.keys()-files.keys()))
     print("APPLY" if apply else "PREVIEW", list(changes))
     if apply:
-        for rel, body in changes.items():
-            path = safe(root,rel)
-            path.parent.mkdir(parents=True,exist_ok=True)
-            with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
-                f.write(body.encode())
-            os.replace(f.name,path)
+        from hub import apply_files
+        apply_files(root, changes)
     return 0
 
 
@@ -175,7 +170,8 @@ def main():
     roots = [a.root]
     if a.action == "update-all":
         registry = Path(a.root).resolve()
-        projects = read(registry)["projects"]
+        from hub import registry as registered
+        projects = registered(registry)
         if not isinstance(projects,list) or not projects:
             raise ValueError("Expected a nonempty projects list")
         roots = [registry.parent / r for r in projects]

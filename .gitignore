@@ -1,3 +1,5 @@
 __pycache__/
 projects.json
 .venv/
+.devkit/
+dashboard.html

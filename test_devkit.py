@@ -1,4 +1,5 @@
 import tempfile
+import os
 import subprocess
 import unittest
 import sys
@@ -23,7 +24,7 @@ class Kit(unittest.TestCase):
         return p
 
     def call(self,*args,code=0):
-        r = subprocess.run([sys.executable,str(install.HOME/"install.py"),*args],capture_output=True)
+        r = subprocess.run([sys.executable,str(install.HOME/"install.py"),*args],capture_output=True,env=dict(os.environ,HUSSAM_STATE=str(self.base/"private")))
         self.assertEqual(r.returncode,code,(r.stdout,r.stderr))
         return r.stdout
 

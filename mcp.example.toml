@@ -1,0 +1,10 @@
+# Opt-in only. Copy only reviewed entries into Codex config. Requires local binaries.
+[mcp_servers.serena]
+enabled = false
+command = "serena"
+args = ["start-mcp-server", "--context", "codex", "--project-from-cwd"]
+
+[mcp_servers.context7]
+enabled = false
+command = "context7-mcp"
+args = []
