@@ -14,7 +14,7 @@ import uuid
 
 import install as kit
 
-HOME = Path(__file__).resolve().parent
+HOME = Path(sys.executable if getattr(sys,"frozen",False) else __file__).resolve().parent
 STATE = Path(os.environ.get("HUSSAM_STATE") or HOME / ".devkit").resolve()
 REMOTE = "https://github.com/Elhussin/Hussam-AI-DevKit.git"
 
@@ -38,6 +38,7 @@ def project(path):
 
 
 def folder(root):
+    root = Path(root).resolve()
     return STATE / hashlib.sha256(os.fsencode(os.path.normcase(str(root)))).hexdigest()
 
 
@@ -88,25 +89,31 @@ def checksum(data):
 
 
 def apply_files(root, changes):
+    root = Path(root).resolve()
     if not changes:
         return
     entries = {}
     for rel, body in changes.items():
         old = content(kit.safe(root,rel))
         entries[rel] = {"old":None if old is None else base64.b64encode(old).decode(),
-                        "new":checksum(body.encode())}
+                        "new":checksum(body.encode() if body is not None else None)}
     snap = folder(root)/"backups"/(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")+"-"+uuid.uuid4().hex[:6]+".json")
     save(snap,dict(root=str(root),entries=entries))
     print("Backup",snap.stem)
     try:
         for rel, body in changes.items():
-            atomic(kit.safe(root,rel),body.encode())
+            target = kit.safe(root,rel)
+            if body is None:
+                target.unlink()
+            else:
+                atomic(target,body.encode())
     except OSError:
         rollback(root,True)
         raise
 
 
 def rollback(root,apply):
+    root = Path(root).resolve()
     snaps = sorted((folder(root)/"backups").glob("*.json"))
     if not snaps:
         raise ValueError("No active snapshot")
@@ -116,7 +123,7 @@ def rollback(root,apply):
         raise ValueError("Wrong project")
     plan = []
     for rel,row in data["entries"].items():
-        if rel not in {kit.LOCK,".hussam/project.json",".hussam/local.json",".hussam/agent.py"} and not re.fullmatch(r"\.agents/skills/hussam-[a-z]+/SKILL\.md",rel):
+        if rel not in {kit.LOCK,".codex/config.toml",".hussam/project.json",".hussam/local.json",".hussam/agent.py"} and not re.fullmatch(r"\.agents/skills/hussam-[a-z]+/SKILL\.md",rel):
             raise ValueError("Invalid snapshot path")
         p = kit.safe(root,rel)
         old = base64.b64decode(row["old"],validate=True) if row["old"] is not None else None
