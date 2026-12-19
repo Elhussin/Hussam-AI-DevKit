@@ -38,6 +38,7 @@ def project(path):
 
 
 def folder(root):
+    root = Path(root).resolve()
     return STATE / hashlib.sha256(os.fsencode(os.path.normcase(str(root)))).hexdigest()
 
 
@@ -111,6 +112,7 @@ def apply_files(root, changes):
 
 
 def rollback(root,apply):
+    root = Path(root).resolve()
     snaps = sorted((folder(root)/"backups").glob("*.json"))
     if not snaps:
         raise ValueError("No active snapshot")

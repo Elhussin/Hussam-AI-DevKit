@@ -282,8 +282,12 @@ def main():
         assert (Path(install.__file__).parent/"agent.py").is_file()
         import tempfile
         with tempfile.TemporaryDirectory() as temp:
-            path=Path(temp)
-            for kind in ("المهام","التوكن","MCP"):
+            path=Path(temp).resolve()
+            hub.STATE=path/"test-state"
+            import subprocess
+            subprocess.run(["git","init","-q",str(path)],check=True)
+            assert install.sync(path,"init",True)==0
+            for kind in ("المهام","التوكن","MCP","المهارات"):
                 w=panels.open_panel(win,path,kind,(bg,card,fg,accent),refresh)
                 win.update()
                 w.destroy()

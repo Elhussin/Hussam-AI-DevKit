@@ -41,6 +41,7 @@ def dump(obj):
 
 
 def safe(root, rel):
+    root = Path(root).resolve()
     p = root / rel
     if not p.resolve().is_relative_to(root) or any(
         x.is_symlink() for x in (p, *p.parents) if x.is_relative_to(root)
